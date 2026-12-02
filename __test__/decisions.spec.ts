@@ -37,7 +37,6 @@ test('DecisionModel exposes factories and decide', () => {
   expect(typeof DecisionModel.openrouterJev).toBe('function')
   expect(typeof DecisionModel.availableAliases).toBe('function')
   expect(typeof DecisionModel.prototype.decide).toBe('function')
-  expect(typeof DecisionModel.prototype.checkAuth).toBe('function')
   expect(typeof DecisionModel.prototype.maxChoiceOptions).toBe('function')
   expect(typeof DecisionModel.prototype.maxScoreLevels).toBe('function')
   expect(Object.getOwnPropertyDescriptor(DecisionModel.prototype, 'name')?.get).toBeTypeOf('function')

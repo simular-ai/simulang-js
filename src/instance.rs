@@ -125,16 +125,18 @@ impl Instance {
   }
 
   #[napi(catch_unwind)]
-  /// Request the application to exit gracefully. Returns when the request has
-  /// been dispatched, not when the process has actually terminated; poll
-  /// [`Self::is_running`] if you need to wait.
+  /// Request the application to exit gracefully. Returns once it has
+  /// ended; throws when it still runs after five seconds (ten on Linux), or
+  /// at once when one of its windows shows a modal dialog instead, such as
+  /// one asking to save changes.
   pub fn close(&self) -> napi::Result<()> {
     self.inner.close().map_err(Error::from_reason)
   }
 
   #[napi(catch_unwind)]
   /// Force-terminate immediately. The application gets no chance to save state
-  /// or run cleanup handlers.
+  /// or run cleanup handlers. Returns once it has ended; throws when it still
+  /// runs after five seconds.
   pub fn kill(&self) -> napi::Result<()> {
     self.inner.kill().map_err(Error::from_reason)
   }

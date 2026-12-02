@@ -9,9 +9,8 @@ test('StateSatisfiesModel exposes static factory + introspection methods', () =>
   expect(typeof StateSatisfiesModel.availableAliases).toBe('function')
 })
 
-test('StateSatisfiesModel.prototype exposes stateSatisfies, checkAuth, and name accessor', () => {
+test('StateSatisfiesModel.prototype exposes stateSatisfies and the name accessors', () => {
   expect(typeof StateSatisfiesModel.prototype.stateSatisfies).toBe('function')
-  expect(typeof StateSatisfiesModel.prototype.checkAuth).toBe('function')
   expect(Object.getOwnPropertyDescriptor(StateSatisfiesModel.prototype, 'name')?.get).toBeTypeOf('function')
 })
 

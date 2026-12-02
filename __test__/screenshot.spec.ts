@@ -57,3 +57,14 @@ test.skipIf(canSee() !== null)('screenshot_shrunk_to_an_area_still_maps_to_the_d
   expect(right).toBeCloseTo(210, -1)
   expect(bottom).toBeCloseTo(110, -1)
 })
+
+test.skipIf(canSee() !== null)('screenshot_records_the_pointer_as_a_pixel_of_its_image', () => {
+  const machine = Machine.local()
+  const [x, y] = machine.mouseLocation()
+  const screenshot = machine.screenshotCropped(x + 100, y + 100, 10, 10, true)
+  const [width, height] = screenshot.dimensions
+  screenshot.shrink(Math.ceil(width / 2), Math.ceil(height / 2))
+  const [pointerX, pointerY] = screenshot.pointer!
+  expect(pointerX).toBeLessThan(0)
+  expect(pointerY).toBeLessThan(0)
+})

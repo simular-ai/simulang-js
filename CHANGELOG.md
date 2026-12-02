@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [18.0.0] - 2026-12-02
+
+### Added
+
+- `Provider` is the backend models send requests through. Get one with `Provider.byName(name)`, `Provider.all()` or `model.provider`. All models of a provider share its credentials.
+- `provider.setCredentials(new Credentials(token, expiresAtMs, headers))` sets a provider's credentials at any time. If the provider has an `auth_check_url`, they are checked there first.
+- `provider.onInvalidCredentials(fn)` runs `fn` when the credentials are missing, expired or rejected. `fn` calls `setCredentials`, and the request is sent again once. `fn` must be synchronous.
+- `provider.checkCredentials()` checks the credentials again, e.g. before a long run.
+- Without `setCredentials`, a provider reads the environment variable `<NAME>_API_KEY`, then `~/.simulang/credentials/<name>.json`. `SIMULANG_CREDENTIALS_DIR` changes that directory.
+- `window.modalDialog()` is the modal dialog a window shows, or `null`. While it is up, input goes to the dialog, so it is the window to act on. It is the enabled window a disabled window owns on Windows, the sheet of the window on macOS, and the modal window that is transient for it on Linux.
+- `screenshot.pointer` is where the mouse pointer was when the screenshot was taken, as a pixel of the image, also when the image does not show it. It follows a later `shrink`, and is negative or past the image's size when the pointer was outside the captured region. `null` on Android.
+
+### Changed
+
+- **Breaking:** `checkAuth()` is removed from the models. Use `model.provider.checkCredentials()`.
+- **Breaking:** provider files no longer have an `auth` field. It is ignored with a warning. The bundled providers read the same credentials as before.
+- **Breaking:** `window.title` and `accessibilityTree.windowTitle` throw once the window is gone. They used to be `""`, as for a window without a title.
+- On Linux, `instance.close()` asks the app's windows to close, as their close buttons do, so the app can save its work or ask about it. It used to send SIGTERM and return at once.
+- `instance.close()` and `instance.kill()` return once the app has ended, and throw if it still runs: `close()` after five seconds (ten on Linux), `kill()` after five. They used to return at once on macOS, Windows and Android. On Windows, `close()` succeeds once no window of the app is left, so `isRunning()` can stay `true` for an app that keeps a process without a window, such as File Explorer's shell.
+- `instance.close()` and `window.close()` throw at once when a window shows a modal dialog that came up after the request, such as one asking to save changes: `window "<title>" shows a dialog instead of closing`. `window.modalDialog()` returns the dialog. On macOS the sheets are read every two seconds; Android has no dialog check.
+- `window.close()` returns once the window is gone, and throws if it is still there after five seconds. It used to return at once.
+- On Linux, `window.focus()` returns once the window, or its modal dialog, is active and no other client holds the keyboard, and is `false` if that does not happen within a second. It first shows a hidden or minimized window, and throws for a window that is gone. It used to return `true` at once, so keys sent right after could reach the window that had the focus.
+- On Linux, `instance.hide()` and `instance.show()` return once the window manager has minimized or restored the windows, about 200 ms each.
+- On Linux, `node.setFocus()` throws when the node refuses the focus. A GTK 3 window frame, label or menu bar always does, so it never brought the window forward; use `window.focus()` for that.
+- On macOS, a screenshot asks the screen capture service once more when it does not answer within ten seconds, so a call without an answer now throws after 20 seconds.
+- On Linux, when the app is already running, the process `app.open()` starts hands the open off to the running app and exits. `open()` waits for that, up to five seconds, also when `waitForLoadComplete` is false.
+
+### Fixed
+
+- On Windows, `machine.focusedWindow()` returns `null` while the desktop or the taskbar is active. It used to return them.
+- On Windows, `window.screenshot()` without Windows.Graphics.Capture reads the window. It used to crop the screen, so covering windows showed in it.
+- On Linux, `app.open()` of a program that does not exist throws every time. Now and then it returned as if the program had started.
+- On Linux, an app that did not answer once is read again as soon as it answers. Every call to it used to fail for ten seconds.
+- On Linux, the instance of a Flatpak app, a snap or Chrome sees every process of the app, and the accessibility tree of a Flatpak app is found. `close()` on a Flatpak app used to leave it running, and `instance.root()` found no tree.
+- On Linux, `app.runningInstance()` finds an app that has no window, such as one in the tray.
+- On Windows, `window.focus()` gives the foreground to the modal dialog of a window that shows one. Keys used to go to the window, which takes no input then.
+- On Windows, `window.screenshot()` of a window that shows a modal dialog includes the dialog, also where it reaches past the window. It used to leave the dialog out.
+- On Windows, `window.screenshot()` captures a window without a taskbar button, such as a dialog. It used to throw.
+- On macOS, `app.open()` with `FocusPolicy.Steal`, `Visibility.Show` and the wait returns once the app has a focused window, and `window.focus()` once the window is the app's focused window. They used to return once the app was active, so `machine.focusedWindow()` right after could be `null` under load.
+- On macOS, `app.open()` right after the app quit tries the launch again, as it was meant to. It used to fail now and then with "a miscellaneous error occurred (NSCocoaErrorDomain 256)". The error of a failed launch now also names the LaunchServices error under it.
+
 ## [17.0.0] - 2026-11-17
 
 ### Added

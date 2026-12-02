@@ -456,10 +456,10 @@ export declare class AccessibilityTree {
    */
   static fromWindow(window: Window): AccessibilityTree
   /**
-   * Get the window title (empty when it cannot be resolved).
+   * Get the window title. Throws once the window is gone.
    *
    * For an application-scoped tree (macOS `fromInstance`) this is the
-   * title of the application's first window.
+   * title of the application's first window, empty when it has none.
    */
   get windowTitle(): string
   /**
@@ -714,16 +714,10 @@ export declare class AskModel {
   /** The wire-level model identifier sent in the request body. */
   get name(): string
   /**
-   * Check that the API key works. Throws if it doesn't.
-   *
-   * Call right after creating the model so a bad key fails fast,
-   * before any UI automation has had a chance to steal focus:
-   *
-   * ```ts
-   * try { model.checkAuth() } catch { process.exit(1) }
-   * ```
+   * The provider this model sends requests through. Every model of it
+   * shares its credentials.
    */
-  checkAuth(): void
+  get provider(): Provider
   /**
    * Ask the model a question, optionally grounded in accessibility text
    * and/or images.
@@ -945,6 +939,23 @@ export declare class ClipboardContent {
 }
 
 /**
+ * What a provider sends to say who the caller is: a bearer token, and the
+ * headers that belong to it. The token is wiped from memory when the last
+ * reference to the credentials is gone.
+ */
+export declare class Credentials {
+  /**
+   * Credentials sent as `Authorization: Bearer <token>`. `expiresAtMs` is
+   * when the token expires, as a Unix timestamp in milliseconds, `null` if
+   * it does not expire. From then on it is not sent, and the
+   * invalid-credentials callback runs instead. `headers` go
+   * with every request that carries the token and win over headers of the
+   * same name in the provider file.
+   */
+  constructor(token: string, expiresAtMs: number | undefined | null, headers: Record<string, string>)
+}
+
+/**
  * A hosted decisions model (Jev). Construction mirrors the other simulang
  * service models ([`DecisionModel.default`], [`DecisionModel.byAlias`]);
  * the one entry point for work is [`DecisionModel.decide`].
@@ -974,10 +985,10 @@ export declare class DecisionModel {
   /** The model identifier from provider configuration. */
   get name(): string
   /**
-   * Check that provider credentials work. Throws (and logs a warning) if
-   * they do not.
+   * The provider this model sends requests through. Every model of it
+   * shares its credentials.
    */
-  checkAuth(): void
+  get provider(): Provider
   /**
    * Cap on options per Choice question: the provider's
    * `max_choice_options`, or 255.
@@ -1147,16 +1158,10 @@ export declare class GroundingModel {
   /** The wire-level model identifier sent in the request body. */
   get name(): string
   /**
-   * Check that the API key works. Throws if it doesn't.
-   *
-   * Call right after creating the model so a bad key fails fast,
-   * before any UI automation has had a chance to steal focus:
-   *
-   * ```ts
-   * try { model.checkAuth() } catch { process.exit(1) }
-   * ```
+   * The provider this model sends requests through. Every model of it
+   * shares its credentials.
    */
-  checkAuth(): void
+  get provider(): Provider
   /**
    * Locate `concept` on `target` and return zero-based pixel coordinates
    * `[x, y]`:
@@ -1314,16 +1319,10 @@ export declare class ImageGenModel {
    */
   get name(): string
   /**
-   * Check that provider credentials work. Throws (and logs a warning) if they
-   * do not.
-   *
-   * Call right after creating the model so a bad key fails fast:
-   *
-   * ```ts
-   * try { model.checkAuth() } catch { process.exit(1) }
-   * ```
+   * The provider this model sends requests through. Every model of it
+   * shares its credentials.
    */
-  checkAuth(): void
+  get provider(): Provider
   /**
    * Generate an image from `prompt`.
    *
@@ -1407,14 +1406,16 @@ export declare class Instance {
    */
   disableAccessibility(): void
   /**
-   * Request the application to exit gracefully. Returns when the request has
-   * been dispatched, not when the process has actually terminated; poll
-   * [`Self::is_running`] if you need to wait.
+   * Request the application to exit gracefully. Returns once it has
+   * ended; throws when it still runs after five seconds (ten on Linux), or
+   * at once when one of its windows shows a modal dialog instead, such as
+   * one asking to save changes.
    */
   close(): void
   /**
    * Force-terminate immediately. The application gets no chance to save state
-   * or run cleanup handlers.
+   * or run cleanup handlers. Returns once it has ended; throws when it still
+   * runs after five seconds.
    */
   kill(): void
   /** `true` if the underlying process is still running. Cheap, non-blocking. */
@@ -1928,6 +1929,86 @@ export declare class Microphone {
   record(durationMs: number): SamplesBuffer
 }
 
+/**
+ * A backend that models send requests through, loaded from a bundled
+ * provider or a provider file. Every model of a provider sends the
+ * credentials the provider holds, so they are set here once for all of them.
+ *
+ * ```ts
+ * const provider = Provider.byName('my-provider') // or model.provider
+ * provider.setCredentials(new Credentials(await fetchToken(), null, {}))
+ * ```
+ */
+export declare class Provider {
+  /**
+   * The provider loaded under `name`: a bundled provider (`"openrouter"`,
+   * `"simular_cloud"`, `"simular_hipaa"`) or the file name of a provider
+   * file without `.json`. Throws for a name that is not loaded.
+   */
+  static byName(name: string): Provider
+  /** Every loaded provider, sorted by name. */
+  static all(): Array<Provider>
+  /** The name the provider was loaded under. */
+  get name(): string
+  /**
+   * Sets the credentials this provider sends from now on, for every model
+   * of it, also the ones made earlier.
+   *
+   * A provider whose file names an `auth_check_url` (the bundled
+   * `"openrouter"` does) is asked there first whether the credentials are
+   * valid. If it says no, this throws and the provider keeps the
+   * credentials it had. If it cannot be asked, the credentials are set and
+   * the first request tells.
+   *
+   * Without a call to this method a provider reads its environment
+   * variable (`<PROVIDER>_API_KEY`, e.g. `OPENROUTER_API_KEY`) and then its
+   * credentials file. Set credentials here when the application gets them
+   * some other way, or refreshes them while it runs.
+   */
+  setCredentials(credentials: Credentials): void
+  /**
+   * Asks this provider's auth-check endpoint whether the credentials it
+   * holds are still valid, and throws if they are not. Credentials are
+   * checked when they are set, so this finds what changed since, e.g. a key
+   * revoked before a long run.
+   *
+   * ```ts
+   * GroundingModel.default().provider.checkCredentials()
+   * ```
+   */
+  checkCredentials(): void
+  /**
+   * Sets the function that runs when this provider's credentials are
+   * missing, expired, or answered with HTTP 401. It gets the provider and
+   * calls `setCredentials` on it when it has new ones; the request is then
+   * sent again, once. Rejected credentials are removed before it runs, so
+   * they are never sent again. If it sets none, or the same token again,
+   * the model call throws a credentials error.
+   *
+   * `null` brings back the default, which reads the provider's environment
+   * variable and then its credentials file.
+   *
+   * The function runs inside the model call that needs the credentials, so
+   * it has to finish synchronously: a Promise it returns is not awaited. An
+   * application whose refresh is asynchronous calls `setCredentials` ahead
+   * of time instead.
+   *
+   * The model call throws a credentials error that says why when the
+   * function throws, when the request is made on another thread than the one
+   * that set the function, or when the JavaScript environment that set it
+   * has ended (a worker that exited, a page that was reloaded): set it again
+   * from the new one. The function must not call a model of this provider:
+   * that call would wait for the function to end, and never return.
+   *
+   * ```ts
+   * provider.onInvalidCredentials((provider) => {
+   *   provider.setCredentials(new Credentials(readTokenFromKeychainSync(), null, {}))
+   * })
+   * ```
+   */
+  onInvalidCredentials(callback?: ((provider: Provider) => void) | null): void
+}
+
 /** A buffer of samples treated as a source. */
 export declare class SamplesBuffer {
   /**
@@ -2150,6 +2231,14 @@ export declare class Screenshot {
    */
   toMachineCoordinates(x: number, y: number, coordType: ScreenshotCoordinateType): [number, number]
   /**
+   * Where the mouse pointer was when this was captured, as a pixel of the
+   * image, whether or not the image shows it. It follows a later `shrink`.
+   * Negative or past the image's size when the pointer was outside the
+   * captured region. `null` on Android, which has no pointer, and when its
+   * position could not be read.
+   */
+  get pointer(): [number, number] | null
+  /**
    * Locate `concept` on this screenshot using the given grounding model and
    * return the corresponding **global desktop coordinates** `[x, y]` in
    * OS-native units (may be negative on multi-monitor setups; see
@@ -2210,8 +2299,11 @@ export declare class StateSatisfiesModel {
   static availableAliases(): Array<string>
   /** The provider-configured model identifier. */
   get name(): string
-  /** Check that the provider credentials work. Throws if they do not. */
-  checkAuth(): void
+  /**
+   * The provider this model sends requests through. Every model of it
+   * shares its credentials.
+   */
+  get provider(): Provider
   /**
    * Evaluate `condition` against the supplied accessibility text and raw
    * screenshot base64.
@@ -2252,16 +2344,10 @@ export declare class SttModel {
   /** The wire-level model identifier sent in the request body. */
   get name(): string
   /**
-   * Check that the API key works. Throws if it doesn't.
-   *
-   * Call right after creating the model so a bad key fails fast,
-   * before any UI automation has had a chance to steal focus:
-   *
-   * ```ts
-   * try { model.checkAuth() } catch { process.exit(1) }
-   * ```
+   * The provider this model sends requests through. Every model of it
+   * shares its credentials.
    */
-  checkAuth(): void
+  get provider(): Provider
   /** Transcribe a single audio chunk and return the recognised text. */
   transcribe(audio: SamplesBuffer): string
 }
@@ -2276,7 +2362,7 @@ export declare class SttModel {
  * recents-overview entry).
  */
 export declare class Window {
-  /** Window title (may be empty). */
+  /** Window title (may be empty). Throws once the window is gone. */
   get title(): string
   /** Process ID that owns this window. */
   get pid(): number
@@ -2383,7 +2469,9 @@ export declare class Window {
   /**
    * Close the window (user-equivalent to clicking the close button /
    * pressing Alt+F4 / Cmd+W). Android: remove the task, including its
-   * recents card.
+   * recents card. Returns once the window is gone; throws when it is still
+   * there after five seconds, or at once when it shows a modal dialog
+   * instead, which [`Window.modalDialog`] returns.
    */
   close(): void
   /**
@@ -2397,10 +2485,26 @@ export declare class Window {
    * - **Windows**: `SetForegroundWindow` + `BringWindowToTop`. Subject
    *   to the foreground lock — the call may be downgraded to a
    *   taskbar flash if the foreground process didn't grant
-   *   permission.
+   *   permission. While the window shows a modal dialog, the dialog
+   *   gets the foreground instead.
    * - **Linux**: EWMH `_NET_ACTIVE_WINDOW` client message to the WM.
    */
   focus(): boolean
+  /**
+   * The modal dialog this window shows, or `null`. While it is up, input
+   * goes to the dialog and not to the window. If the dialog shows a dialog
+   * of its own, the innermost one is returned.
+   *
+   * Platform notes:
+   * - **Windows**: the enabled window this one owns while it is disabled
+   *   itself.
+   * - **macOS**: the sheet attached to the window. A dialog that is a
+   *   window of its own is not found.
+   * - **Linux**: the window that is transient for this one
+   *   (`WM_TRANSIENT_FOR`) and modal (`_NET_WM_STATE_MODAL`).
+   * - **Android**: always `null`.
+   */
+  modalDialog(): Window | null
   /**
    * Move the cursor to a point inside this window.
    *
@@ -2539,6 +2643,10 @@ export declare class Window {
    * off-screen and multi-display-spanning windows are captured in full.
    * The window must be on-screen at capture time: a minimized or fully
    * off-display window throws, because there is nothing to capture.
+   *
+   * A modal dialog the window shows is in the capture. On Windows the
+   * image grows to hold a dialog that reaches past the window, so it can
+   * be larger than [`Window.boundingBox`].
    *
    * On Android the capture is the physical screen, so the task must be
    * the visible one (`hideCursor` is ignored — a phone has no cursor).

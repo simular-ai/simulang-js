@@ -1,5 +1,9 @@
+use std::sync::Arc;
+
 use napi::Error;
 use napi_derive::napi;
+
+use crate::language_model::credentials::Provider;
 
 #[napi]
 /// A dedicated state-satisfaction model that evaluates whether observed screen
@@ -58,13 +62,14 @@ impl StateSatisfiesModel {
     self.inner.name().to_string()
   }
 
-  #[napi(catch_unwind)]
-  /// Check that the provider credentials work. Throws if they do not.
-  pub fn check_auth(&self) -> napi::Result<()> {
-    self
-      .inner
-      .check_auth()
-      .map_err(|e| Error::from_reason(e.to_string()))
+  #[napi(getter, catch_unwind)]
+  #[must_use]
+  /// The provider this model sends requests through. Every model of it
+  /// shares its credentials.
+  pub fn provider(&self) -> Provider {
+    Provider {
+      inner: Arc::clone(self.inner.provider()),
+    }
   }
 
   #[napi(catch_unwind)]

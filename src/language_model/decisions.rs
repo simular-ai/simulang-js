@@ -1,8 +1,11 @@
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use napi::Error;
 use napi::bindgen_prelude::{Env, Object};
 use napi_derive::napi;
+
+use crate::language_model::credentials::Provider;
 use simulang_rs::language_model::decisions::{self, State};
 
 /// Which question a name holds.
@@ -269,14 +272,14 @@ impl DecisionModel {
     self.inner.name().to_string()
   }
 
-  /// Check that provider credentials work. Throws (and logs a warning) if
-  /// they do not.
-  #[napi(catch_unwind)]
-  pub fn check_auth(&self) -> napi::Result<()> {
-    self
-      .inner
-      .check_auth()
-      .map_err(|e| Error::from_reason(e.to_string()))
+  /// The provider this model sends requests through. Every model of it
+  /// shares its credentials.
+  #[napi(getter, catch_unwind)]
+  #[must_use]
+  pub fn provider(&self) -> Provider {
+    Provider {
+      inner: Arc::clone(self.inner.provider()),
+    }
   }
 
   /// Cap on options per Choice question: the provider's

@@ -1,5 +1,9 @@
+use std::sync::Arc;
+
 use napi::Error;
 use napi_derive::napi;
+
+use crate::language_model::credentials::Provider;
 
 use crate::image::Image;
 
@@ -58,20 +62,14 @@ impl AskModel {
     self.inner.name().to_string()
   }
 
-  #[napi(catch_unwind)]
-  /// Check that the API key works. Throws if it doesn't.
-  ///
-  /// Call right after creating the model so a bad key fails fast,
-  /// before any UI automation has had a chance to steal focus:
-  ///
-  /// ```ts
-  /// try { model.checkAuth() } catch { process.exit(1) }
-  /// ```
-  pub fn check_auth(&self) -> napi::Result<()> {
-    self
-      .inner
-      .check_auth()
-      .map_err(|e| Error::from_reason(e.to_string()))
+  #[napi(getter, catch_unwind)]
+  #[must_use]
+  /// The provider this model sends requests through. Every model of it
+  /// shares its credentials.
+  pub fn provider(&self) -> Provider {
+    Provider {
+      inner: Arc::clone(self.inner.provider()),
+    }
   }
 
   #[napi(catch_unwind)]

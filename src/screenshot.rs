@@ -230,6 +230,17 @@ impl Screenshot {
       .map_err(Error::from_reason)
   }
 
+  #[napi(getter, catch_unwind)]
+  #[must_use]
+  /// Where the mouse pointer was when this was captured, as a pixel of the
+  /// image, whether or not the image shows it. It follows a later `shrink`.
+  /// Negative or past the image's size when the pointer was outside the
+  /// captured region. `null` on Android, which has no pointer, and when its
+  /// position could not be read.
+  pub fn pointer(&self) -> Option<(i32, i32)> {
+    self.inner.pointer()
+  }
+
   #[napi(catch_unwind)]
   #[allow(clippy::needless_pass_by_value)]
   /// Locate `concept` on this screenshot using the given grounding model and

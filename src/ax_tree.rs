@@ -603,20 +603,20 @@ impl AccessibilityTree {
   }
 
   #[napi(getter, catch_unwind)]
-  #[must_use]
-  /// Get the window title (empty when it cannot be resolved).
+  /// Get the window title. Throws once the window is gone.
   ///
   /// For an application-scoped tree (macOS `fromInstance`) this is the
-  /// title of the application's first window.
-  pub fn window_title(&self) -> String {
+  /// title of the application's first window, empty when it has none.
+  pub fn window_title(&self) -> napi::Result<String> {
     match &self.root {
       Root::Window(window) => window.title(),
       Root::Instance(instance) => instance
         .windows()
         .into_iter()
         .next()
-        .map_or_else(String::new, |window| window.title()),
+        .map_or_else(|| Ok(String::new()), |window| window.title()),
     }
+    .map_err(Error::from_reason)
   }
 
   #[napi(catch_unwind)]

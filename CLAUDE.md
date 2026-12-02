@@ -40,6 +40,7 @@ restatement elsewhere.
   `'no-display'`, …); `reason` is a sentence for a person that names what
   stands in the way and the fix, and its wording changes between releases.
   None of them opens a permission prompt.
+- **Credentials belong to a provider** (`model.provider` or `Provider.byName(name)`), and all its models share them. A provider reads `<NAME>_API_KEY`, then its credentials file; `provider.setCredentials(new Credentials(token, null, {}))` sets them from code. `provider.onInvalidCredentials(fn)` gets new ones when they are rejected.
 - `AskModel.askJson` returns one JSON value and checks the reply locally against the schema you pass.
 - Decisions are one `DecisionModel.decide(state, questions)` call. Name each question with `noul`, `choice`, or `score`. The same name is a property of the result: `answers.urgent.probability`, `answers.dept.choice`, `answers.severity.nearest()`.
 - **`searchRelative(candidates, landmarks, relation)`** is a free

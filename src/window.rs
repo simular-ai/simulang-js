@@ -28,10 +28,9 @@ pub struct Window {
 #[napi]
 impl Window {
   #[napi(getter, catch_unwind)]
-  #[must_use]
-  /// Window title (may be empty).
-  pub fn title(&self) -> String {
-    self.inner.title()
+  /// Window title (may be empty). Throws once the window is gone.
+  pub fn title(&self) -> napi::Result<String> {
+    self.inner.title().map_err(Error::from_reason)
   }
 
   #[napi(getter, catch_unwind)]
@@ -174,7 +173,9 @@ impl Window {
   #[napi(catch_unwind)]
   /// Close the window (user-equivalent to clicking the close button /
   /// pressing Alt+F4 / Cmd+W). Android: remove the task, including its
-  /// recents card.
+  /// recents card. Returns once the window is gone; throws when it is still
+  /// there after five seconds, or at once when it shows a modal dialog
+  /// instead, which [`Window.modalDialog`] returns.
   pub fn close(&self) -> napi::Result<()> {
     self.inner.close().map_err(Error::from_reason)
   }
@@ -190,10 +191,32 @@ impl Window {
   /// - **Windows**: `SetForegroundWindow` + `BringWindowToTop`. Subject
   ///   to the foreground lock — the call may be downgraded to a
   ///   taskbar flash if the foreground process didn't grant
-  ///   permission.
+  ///   permission. While the window shows a modal dialog, the dialog
+  ///   gets the foreground instead.
   /// - **Linux**: EWMH `_NET_ACTIVE_WINDOW` client message to the WM.
   pub fn focus(&self) -> napi::Result<bool> {
     self.inner.focus().map_err(Error::from_reason)
+  }
+
+  #[napi(catch_unwind)]
+  /// The modal dialog this window shows, or `null`. While it is up, input
+  /// goes to the dialog and not to the window. If the dialog shows a dialog
+  /// of its own, the innermost one is returned.
+  ///
+  /// Platform notes:
+  /// - **Windows**: the enabled window this one owns while it is disabled
+  ///   itself.
+  /// - **macOS**: the sheet attached to the window. A dialog that is a
+  ///   window of its own is not found.
+  /// - **Linux**: the window that is transient for this one
+  ///   (`WM_TRANSIENT_FOR`) and modal (`_NET_WM_STATE_MODAL`).
+  /// - **Android**: always `null`.
+  pub fn modal_dialog(&self) -> napi::Result<Option<Window>> {
+    self
+      .inner
+      .modal_dialog()
+      .map(|dialog| dialog.map(|inner| Window { inner }))
+      .map_err(Error::from_reason)
   }
 
   #[napi(catch_unwind)]
@@ -427,6 +450,10 @@ impl Window {
   /// off-screen and multi-display-spanning windows are captured in full.
   /// The window must be on-screen at capture time: a minimized or fully
   /// off-display window throws, because there is nothing to capture.
+  ///
+  /// A modal dialog the window shows is in the capture. On Windows the
+  /// image grows to hold a dialog that reaches past the window, so it can
+  /// be larger than [`Window.boundingBox`].
   ///
   /// On Android the capture is the physical screen, so the task must be
   /// the visible one (`hideCursor` is ignored — a phone has no cursor).
