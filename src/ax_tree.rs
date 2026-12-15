@@ -382,7 +382,7 @@ fn snapshot_node(
   let bounding_box = node.bounding_box().ok().map(BoundingBox::from);
   Some(AccessibilityNodeJs {
     role: node.aria_role().into(),
-    name: node.title(),
+    name: node.accessible_name(),
     class_name: node.class_name(),
     localized_control_type: node.localized_control_type(),
     description: node.description_text(),
@@ -846,7 +846,7 @@ fn node_to_js(node: &SimulangNode, ref_id: u32) -> AccessibilityNodeJs {
   let bounding_box = node.bounding_box().ok().map(BoundingBox::from);
   AccessibilityNodeJs {
     role: node.aria_role().into(),
-    name: node.title(),
+    name: node.accessible_name(),
     class_name: node.class_name(),
     localized_control_type: node.localized_control_type(),
     description: node.description_text(),

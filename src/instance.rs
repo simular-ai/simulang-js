@@ -24,11 +24,10 @@ impl Instance {
   /// On macOS this is the stored launch PID (always set). On Linux it is
   /// the launch PID while that process is alive, else the owner of a
   /// window attributed to the app by `WM_CLASS` (a single-instance app
-  /// handed the launch off to an already-running process). On Windows
-  /// instances are app-scoped and store no PID; the value is resolved
-  /// lazily — the owner PID of the app's first window, else a matching
-  /// process, else `null` (e.g. while the app has no window yet). Which
-  /// process serves a multi-process app is unspecified.
+  /// handed the launch off to an already-running process). On Windows it
+  /// is the owner PID of the instance's first window, else one of the
+  /// instance's processes, else `null`. Which process serves a
+  /// multi-process app is unspecified.
   pub fn pid(&self) -> Option<i32> {
     self.inner.pid()
   }

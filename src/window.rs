@@ -321,7 +321,8 @@ impl Window {
   /// Send a mouse-button event to this window without moving the system
   /// cursor or bringing the application to the foreground.
   ///
-  /// Call [`Window.backgroundMoveMouse`] first to choose the location.
+  /// [`Window.backgroundMoveMouse`] chooses the location. Before the first
+  /// move it is where the cursor is, which must be over the window.
   /// Supported on macOS only.
   pub fn background_button(&mut self, button: Button, direction: Direction) -> napi::Result<()> {
     self
@@ -352,7 +353,8 @@ impl Window {
   /// Scroll this window at its private background-pointer location without
   /// bringing the application to the foreground.
   ///
-  /// Call [`Window.backgroundMoveMouse`] first to choose the location.
+  /// [`Window.backgroundMoveMouse`] chooses the location. Before the first
+  /// move it is where the cursor is, which must be over the window.
   /// Supported on macOS only.
   pub fn background_scroll(&mut self, delta_x: i32, delta_y: i32) -> napi::Result<()> {
     self

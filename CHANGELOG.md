@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.0.0] - 2026-12-15
+
+### Changed
+
+- **Breaking:** On Windows, an `Instance` is one running copy of an app. Two launches of an app that runs once per launch, such as Character Map, are two instances, and `windows()`, `isFocused()`, `close()`, `kill()`, `pid` and `isRunning()` stay within the copy. They used to cover every process of the app's executable, so `close()` of one copy closed the other too. A packaged (Store) app is still one instance for all its processes. `app.runningInstance()` and `machine.foregroundApp()` return the copy that owns the topmost or the foreground window.
+- **Breaking:** `instance.show()` shows the app and leaves the focus where it is, on macOS and Windows as on Linux; `instance.focus()` brings it to the front. On macOS `show()` also un-minimizes the app's windows and returns once one is on screen. It used to activate the app on macOS and Windows, and on macOS took a second and left minimized windows in the Dock.
+- On Windows, `app.open()` returns once it knows which copy of the app took the launch, also without `waitForLoadComplete`. That adds about 0.2 to 0.4 s for an app that already runs, and for a new copy lasts until its window shows, at most five seconds without the wait.
+- On macOS, `window.focus()` and `instance.focus()` bring the app to the front themselves and return once the app says it is active, for `window.focus()` with the window as its focused one, in 10 to 40 ms. They used to ask the system for the activation, which took a second and was not always granted: `window.focus()` could return `true` with the app still in the background, and `instance.focus()` returned `false` for a child process of the caller. `instance.isFocused()` is `true` only once the app itself says it is active.
+- On Windows, `window.focus()`, `minimize()`, `maximize()` and `normal()`, `instance.focus()` and `app.open()` throw after five seconds when the window's app does not answer, as `window.screenshot()` did: `the app of window … does not answer`. They used to wait until it answered, 42 s for a suspended Notepad.
+- `window.close()` of a window that is already gone succeeds and logs a warning. It used to throw on macOS and Windows.
+- On macOS, background input keeps its state per window, whichever `Window` handle sends it: held keys and modifiers, pressed buttons, click counts and the background pointer. That state is kept apart from the foreground, the user's own input and other windows, so a background scroll no longer takes the modifiers the user holds, and a background move is a drag only while a button is held in that window. Each handle used to keep its own state, so a Shift pressed through one handle was not held for a key sent through another, and a handle that had sent background input blocked for a second when it was garbage-collected.
+- On macOS, a left button pressed with `window.backgroundButton()` stays down until it is released through any handle of the window or `releaseInput()` is called; nothing releases it when the process exits. Until then the window takes itself for the active one. It used to be released when its handle was garbage-collected.
+- On macOS, `window.backgroundButton()` and `window.backgroundScroll()` in a window whose background pointer was never moved act where the cursor is, when the cursor is over the window. They used to throw.
+- `releaseInput()` also lets go of keys held in background windows, in those windows. On macOS and Windows it waits only for what is left of a second since the last input. It used to wait a full second.
+
+### Fixed
+
+- On macOS, at the end of background input the front stays with an app the user switched to meanwhile. It used to go back to the app that was in front before.
+- On macOS, `app.open()` with `FocusPolicy.DoNotSteal` leaves the focus where it is when Finder is the only other app running. macOS brought the launched app to the front then. Such a launch of an app that was not running now returns once the app has finished launching, also when `waitForLoadComplete` is false.
+- On macOS, when an app opened with `Visibility.Hidden` activates itself, `app.open()` gives the focus back to the app that had it. That took about two seconds and failed for some apps.
+- On macOS, `window.id` keeps the window's id after the window is gone. It used to become `null`.
+- On macOS, `node.name` and the `name` of the nodes that `AccessibilityTree.snapshot()`, `find()` and `findByDescription()` return are the node's computed accessible name, as on Windows and Linux: the text of a static text, the label of a Chromium control, the text of an AppKit control's label element, the role name of a window button, the placeholder of a text field. They used to be the title only, which is empty for all of these. `AccessibilityTree.snapshot()` takes about 10% longer for it.
+- On macOS, a static text and a list item's bullet or number are named by their text in `AccessibilitySnapshot` and `node.snapshot()`, and a list marker is a `text` node, as on Windows and Linux. They printed as `- text` without the text, and the marker as a nameless `generic`.
+- On Windows, `find`, `scoredSearch` and the snapshots read every element without a runtime id wherever the tree lists it. Since 17.0.0 a snapshot of LibreOffice Calc took 3 to 9 s instead of 65 ms and left out 54 of its 198 nodes, among them its scroll bars and the Name Box.
+- On Linux under a compositor, `window.boundingBox()` of an app that draws its own frame (GTK apps, Firefox, Chrome) leaves out the shadow and resize border the app draws around it, 10 to 32 px a side. `window.screenshot()`, `window.screen()`, `machine.windowAtPoint()`, `machine.nodeAtPoint()` and window-relative input follow. They used to include them.
+- On Linux, a `Window` kept after its window is gone no longer reaches a new window that got the same X id: its calls throw, and `close()` succeeds. They used to read or act on that window, often another app's.
+- On Linux, `machine.windows()` leaves out a window that is gone and a new window the window manager does not manage yet. Until the window manager caught up, it could list them.
+- On Linux, `window.focus()` leaves the focus with the window. It used to make the window lose the focus and get it back, so the app closed its menus and popups.
+- On Linux, `node.activate()` follows links and presses menu buttons, combo boxes, switches and tabs in Chrome and Firefox, `node.toggle()` toggles their checkboxes, and `node.select()` and `node.expandCollapse()` work on more of their controls. They used to fail: the browsers name these actions by what they do (`jump`, `open`, `check`, …). A node that lists no actions yet is read again for up to 250 ms, also by `node.supportedActions()`.
+- On Linux, the parent of an application's node is the desktop root, also for GTK 4.22 apps, which report none. `node.ancestors()` and `lowestCommonAncestor` ended one level early for them.
+- `app.open()` starts Chrome with `--disable-backgrounding-occluded-windows`, so a page that loads while other windows cover Chrome reaches its accessibility tree. It used to show up only once the window was uncovered.
+
 ## [18.0.0] - 2026-12-02
 
 ### Added

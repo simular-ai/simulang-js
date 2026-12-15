@@ -1357,11 +1357,10 @@ export declare class Instance {
    * On macOS this is the stored launch PID (always set). On Linux it is
    * the launch PID while that process is alive, else the owner of a
    * window attributed to the app by `WM_CLASS` (a single-instance app
-   * handed the launch off to an already-running process). On Windows
-   * instances are app-scoped and store no PID; the value is resolved
-   * lazily — the owner PID of the app's first window, else a matching
-   * process, else `null` (e.g. while the app has no window yet). Which
-   * process serves a multi-process app is unspecified.
+   * handed the launch off to an already-running process). On Windows it
+   * is the owner PID of the instance's first window, else one of the
+   * instance's processes, else `null`. Which process serves a
+   * multi-process app is unspecified.
    */
   get pid(): number | null
   /**
@@ -2579,7 +2578,8 @@ export declare class Window {
    * Send a mouse-button event to this window without moving the system
    * cursor or bringing the application to the foreground.
    *
-   * Call [`Window.backgroundMoveMouse`] first to choose the location.
+   * [`Window.backgroundMoveMouse`] chooses the location. Before the first
+   * move it is where the cursor is, which must be over the window.
    * Supported on macOS only.
    */
   backgroundButton(button: Button, direction: Direction): void
@@ -2594,7 +2594,8 @@ export declare class Window {
    * Scroll this window at its private background-pointer location without
    * bringing the application to the foreground.
    *
-   * Call [`Window.backgroundMoveMouse`] first to choose the location.
+   * [`Window.backgroundMoveMouse`] chooses the location. Before the first
+   * move it is where the cursor is, which must be over the window.
    * Supported on macOS only.
    */
   backgroundScroll(deltaX: number, deltaY: number): void

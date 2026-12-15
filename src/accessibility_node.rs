@@ -106,7 +106,7 @@ impl AccessibilityNode {
   #[must_use]
   /// Accessible name (title / label).
   pub fn name(&self) -> String {
-    self.inner.title()
+    self.inner.accessible_name()
   }
 
   #[napi(getter, catch_unwind)]

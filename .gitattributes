@@ -9,6 +9,11 @@
 *.json  text eol=lf merge=union
 *.debug text eol=lf merge=union
 
+# Left out of the release tree, so the public mirror runs no workflows and no
+# Dependabot: CI runs in this repository, and every release replaces the
+# mirror's tree, so a pull request there could never be merged.
+.github export-ignore
+
 # Generated codes
 index.js                         linguist-detectable=false
 index.d.ts                       linguist-detectable=false
