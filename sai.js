@@ -10,6 +10,8 @@
 // product runtime), the unimplementable branch is left as a comment marked
 // MISSING / NOTE so the gap is visible, and the implementable branch is kept.
 
+const { describePrimitive, guardPrimitive, readOnlyPrimitive } = require('./verifier.js')
+
 let nativeBinding = globalThis.__SIMULANG_JS_SAI_NATIVE__ ?? null
 
 function binding() {
@@ -685,16 +687,23 @@ const browser = {
   close: unsupportedAsyncFunction('browser.close', unsupportedBrowser),
 }
 
+// The pre-action verifier checks these as one action each, not by the native
+// calls they are made of. Only the exports are wrapped: a primitive that
+// calls another one is still one action.
+SaiApp.prototype.press = guardPrimitive('app.press', SaiApp.prototype.press, describePrimitive.press)
+
+const guardedLaunch = guardPrimitive('launch', launch)
+
 module.exports = {
   SaiApp,
   UnsupportedSaiPrimitiveError,
   ask,
   // unified-ui browser.* is the Sai runtime Playwright/CDP layer, not simulang-js.
   browser,
-  click,
+  click: guardPrimitive('click', click, describePrimitive.click),
   ConceptsExist,
-  copyToClipboard,
-  drag,
+  copyToClipboard: guardPrimitive('copyToClipboard', copyToClipboard),
+  drag: guardPrimitive('drag', drag),
   // unified-ui exec runs through the exec security manager + approval UI.
   exec: unsupportedAsyncFunction('exec', {
     reason: 'Needs the Sai exec security manager and approval UI.',
@@ -707,17 +716,18 @@ module.exports = {
   }),
   getAppWindow,
   getFromClipboard,
-  getGoogleSheetCellValue,
+  getGoogleSheetCellValue: readOnlyPrimitive('getGoogleSheetCellValue', getGoogleSheetCellValue),
   github: unsupportedNamespace('github', unsupportedProduct),
   google: unsupportedNamespace('google', unsupportedProduct),
   ground,
-  launch,
+  // Async, so that a block rejects like any other failure.
+  launch: async (appName) => guardedLaunch(appName),
   listApps,
   listAppWindows,
   move,
-  open,
+  open: guardPrimitive('open', open),
   pageContent,
-  press,
+  press: guardPrimitive('press', press, describePrimitive.press),
   readFile,
   // unified-ui requestApproval pauses execution for an approval/user-input UI.
   requestApproval: unsupportedAsyncFunction('requestApproval', {
@@ -731,11 +741,11 @@ module.exports = {
   }),
   sai: unsupportedNamespace('sai', unsupportedProduct),
   scroll,
-  setGoogleSheetCellValue,
-  shortCut,
+  setGoogleSheetCellValue: guardPrimitive('setGoogleSheetCellValue', setGoogleSheetCellValue),
+  shortCut: guardPrimitive('shortCut', shortCut, describePrimitive.press),
   slack: unsupportedNamespace('slack', unsupportedProduct),
   stateSatisfies,
-  type,
+  type: guardPrimitive('type', type, describePrimitive.type),
   wait,
-  writeToFile,
+  writeToFile: guardPrimitive('writeToFile', writeToFile, describePrimitive.writeToFile),
 }

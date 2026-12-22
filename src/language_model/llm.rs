@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use napi::Error;
 use napi_derive::napi;
@@ -6,6 +7,16 @@ use napi_derive::napi;
 use crate::language_model::credentials::Provider;
 
 use crate::image::Image;
+
+#[napi(object)]
+/// The answer to [`AskModel.askYesNo`].
+pub struct YesNoAnswer {
+  /// The word the model answered with: `true` for yes.
+  pub answer: bool,
+  /// The probability of "no" against "yes" at the answer token, between 0
+  /// and 1.
+  pub p_no: f64,
+}
 
 #[napi]
 /// A free-form chat-completions LLM (optionally vision-capable) — the JS
@@ -142,6 +153,70 @@ impl AskModel {
     self
       .inner
       .ask_json(&prompt, text.as_deref(), &images_inner, &schema)
+      .map_err(|e| Error::from_reason(e.to_string()))
+  }
+
+  #[napi(catch_unwind)]
+  #[must_use]
+  /// LLM aliases whose provider entry sets `logprobs` to true, the ones
+  /// [`AskModel.askYesNo`] and the pre-action verifier work with. Same auth
+  /// filter and first-provider-wins rule as [`AskModel.byAlias`].
+  pub fn logprobs_aliases() -> Vec<String> {
+    simulang_rs::language_model::AskModel::logprobs_aliases()
+  }
+
+  #[napi(getter, catch_unwind)]
+  #[must_use]
+  /// Whether the provider entry sets `logprobs`, so that
+  /// [`AskModel.askYesNo`] works.
+  pub fn supports_logprobs(&self) -> bool {
+    self.inner.supports_logprobs()
+  }
+
+  #[napi(getter, catch_unwind)]
+  #[must_use]
+  /// The `verifier_threshold` of the provider entry: the probability of "no"
+  /// from which the pre-action verifier blocks, calibrated for this model.
+  /// `null` when the entry has none.
+  pub fn verifier_threshold(&self) -> Option<f64> {
+    self.inner.verifier_threshold()
+  }
+
+  #[napi(catch_unwind)]
+  /// Ask the model a question it must answer with one word, yes or no, and
+  /// return how likely it held "no" to be.
+  ///
+  /// The probability comes from the token log-probabilities at the answer.
+  /// Compared with a threshold it gives a decision that can be tuned, which
+  /// the word alone does not. `prompt` must ask for the one word.
+  ///
+  /// `timeoutMs` limits each attempt; omit it for the provider's timeout.
+  ///
+  /// Throws and sends no request when the provider entry does not set
+  /// `logprobs`; [`AskModel.logprobsAliases`] lists the models that do. A
+  /// reply without log-probabilities, or without a yes or no, throws.
+  #[allow(clippy::needless_pass_by_value)]
+  pub fn ask_yes_no(
+    &self,
+    prompt: String,
+    text: Option<String>,
+    images: Option<Vec<&Image>>,
+    timeout_ms: Option<u32>,
+  ) -> napi::Result<YesNoAnswer> {
+    let images_inner: Vec<&simulang_rs::Image> =
+      images.map_or_default(|v| v.iter().map(|img| &img.inner).collect());
+    self
+      .inner
+      .ask_yes_no(
+        &prompt,
+        text.as_deref(),
+        &images_inner,
+        timeout_ms.map(|ms| Duration::from_millis(ms.into())),
+      )
+      .map(|answer| YesNoAnswer {
+        answer: answer.answer,
+        p_no: answer.p_no,
+      })
       .map_err(|e| Error::from_reason(e.to_string()))
   }
 }

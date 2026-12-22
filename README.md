@@ -41,6 +41,20 @@ simulang run examples/google_search.mjs
 node examples/google_search.mjs
 ```
 
+## Checking actions before they run
+
+A script runs its steps whether or not the screen looks as it expects. With the pre-action verifier on, a model checks every action that changes something against the task and what is on screen, and the script stops at the first one that doesn't fit:
+
+```js
+import { enableVerifier } from '@simular-ai/simulang-js'
+
+enableVerifier({ task: 'Create a note titled Groceries that lists milk and eggs' })
+```
+
+It is off by default and needs `OPENROUTER_API_KEY`, or [a provider of your own](https://docs.simular.ai/simulang/simulang-primer) whose model returns log-probabilities. The action and the accessibility tree, or a screenshot when there is no tree, go to that provider. Start with `mode: 'shadow'` to see what it would block.
+
+The model answers with a probability of "no", and the action is blocked from a threshold on. Each bundled model has a calibrated one. For your own model, label some actions and measure it with `node scripts/eval-verifier.mjs cases.json --model=<alias> --threshold=<0..1>` in a checkout of this repository.
+
 ## API documentation
 
 Browse the [API reference](https://docs.simular.ai/simulang-js/api/latest/) for more details. A bleeding-edge preview of HEAD on `main` is also published to [GitHub Pages](https://simular-ai.github.io/simulang-js/) between releases.
