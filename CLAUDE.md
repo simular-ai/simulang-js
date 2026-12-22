@@ -42,6 +42,7 @@ restatement elsewhere.
   None of them opens a permission prompt.
 - **Credentials belong to a provider** (`model.provider` or `Provider.byName(name)`), and all its models share them. A provider reads `<NAME>_API_KEY`, then its credentials file; `provider.setCredentials(new Credentials(token, null, {}))` sets them from code. `provider.onInvalidCredentials(fn)` gets new ones when they are rejected.
 - `AskModel.askJson` returns one JSON value and checks the reply locally against the schema you pass.
+- **`enableVerifier({ task })` checks actions before they run.** A model sees the task, the action and the accessibility tree, or a screenshot when there is no tree. A misfit throws `ActionBlockedError`; do not catch it to carry on, since every later action is refused too. Wrap steps whose purpose isn't obvious in `withIntent('why', () => …)`, and secrets outside password fields in `withoutVerifier(() => …)`: action text and screen content go to the model's provider. When a check itself fails, the action runs with a warning unless `onError: 'block'` is set.
 - Decisions are one `DecisionModel.decide(state, questions)` call. Name each question with `noul`, `choice`, or `score`. The same name is a property of the result: `answers.urgent.probability`, `answers.dept.choice`, `answers.severity.nearest()`.
 - **`searchRelative(candidates, landmarks, relation)`** is a free
   function (same as Rust `search_relative`). Keeps `candidates` whose

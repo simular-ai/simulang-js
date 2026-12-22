@@ -18,6 +18,7 @@
 
 module.exports = require('./index.js')
 const binding = module.exports
+const verifier = require('./verifier.js')
 
 let pauseHook = null
 
@@ -30,10 +31,12 @@ function setPauseHook(fn) {
   pauseHook = typeof fn === 'function' ? fn : null
 }
 
-function wrap(orig) {
+// `key` is `Class.method`, or the name of a free function. After the pause,
+// the pre-action verifier (verifier.js) checks the call when it is on.
+function wrap(orig, key) {
   return function pauseAware(...args) {
-    if (pauseHook) pauseHook()
-    return orig.apply(this, args)
+    if (pauseHook && !verifier.isObserving()) pauseHook()
+    return verifier.guard(key, this, args, () => orig.apply(this, args))
   }
 }
 
@@ -48,7 +51,7 @@ function patchPrototype(klass) {
     // Skip accessor properties (getters/setters): reading a property
     // shouldn't trigger pause-wait. Only wrap method-valued slots.
     if (typeof desc?.value !== 'function') continue
-    klass.prototype[name] = wrap(desc.value)
+    klass.prototype[name] = wrap(desc.value, `${klass.name}.${name}`)
   }
 }
 
@@ -70,7 +73,7 @@ function wrapStatics(klass) {
     if (RESERVED_STATIC_KEYS.has(name)) continue
     const desc = Object.getOwnPropertyDescriptor(klass, name)
     if (typeof desc?.value !== 'function') continue
-    statics.push([name, wrap(desc.value)])
+    statics.push([name, wrap(desc.value, `${klass.name}.${name}`)])
   }
   if (statics.length === 0) return klass
 
@@ -125,10 +128,20 @@ for (const key of Object.keys(binding)) {
     patchPrototype(value)
     module.exports[key] = wrapStatics(value)
   } else if (typeof value === 'function') {
-    module.exports[key] = wrap(value)
+    module.exports[key] = wrap(value, key)
   }
 }
 module.exports.setPauseHook = setPauseHook
+
+// One line each: Node finds the names an ES module can import by reading
+// this file, not by running it.
+module.exports.ActionBlockedError = verifier.api.ActionBlockedError
+module.exports.disableVerifier = verifier.api.disableVerifier
+module.exports.enableVerifier = verifier.api.enableVerifier
+module.exports.scoreAction = verifier.api.scoreAction
+module.exports.withIntent = verifier.api.withIntent
+module.exports.withoutVerifier = verifier.api.withoutVerifier
+verifier.attach(binding)
 
 // Auto-install the stderr logger sink so simulang-rs `log::*!` records
 // (clipboard reads/writes, keyboard input, app launches, window state,
@@ -137,3 +150,9 @@ module.exports.setPauseHook = setPauseHook
 // required. Without this, the `log` crate has no logger registered at
 // all, so every `log::*!` is a silent no-op regardless of `RUST_LOG`.
 binding.initLogger()
+
+// SIMULANG_VERIFIER turns the verifier on without a change to the script. A
+// setting that can't work throws here, so that the script doesn't run
+// unchecked.
+const verifierOptions = verifier.optionsFromEnv()
+if (verifierOptions) verifier.api.enableVerifier(verifierOptions)

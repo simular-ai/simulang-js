@@ -40,6 +40,8 @@
     "index.js",
     "sai.d.ts",
     "sai.js",
+    "verifier-prompt.js",
+    "verifier.js",
     "wrapped.d.ts",
     "wrapped.js",
     "CHANGELOG.md",

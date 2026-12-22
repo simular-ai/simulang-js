@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A pre-action verifier, off by default. `enableVerifier({ task })` has a model check every action that changes something (clicks, keys, text, app launches, file changes, the clipboard) against the task and what is on screen before it runs. One that doesn't fit throws `ActionBlockedError`, and later actions are refused. `mode: 'shadow'` only warns. The model and the threshold are options. `withIntent()` says what actions are for, `withoutVerifier()` runs some unchecked, and `scoreAction()` with `scripts/eval-verifier.mjs` measures a model of your own. `SIMULANG_VERIFIER`, `SIMULANG_VERIFIER_TASK`, `SIMULANG_VERIFIER_MODEL` and `SIMULANG_VERIFIER_THRESHOLD` turn it on without a change to the script.
+- `AskModel.askYesNo()` returns how likely the model holds "no" to be, from its log-probabilities. `AskModel.logprobsAliases()` lists the models that return them.
+- The LLMs `openrouter_qwen3_8_27b` and `openrouter_qwen3_6_35b_a3b`. Provider files take `logprobs`, `verifier_threshold` and `body_extras` per LLM.
+
 ## [19.0.0] - 2026-12-15
 
 ### Changed

@@ -761,6 +761,43 @@ export declare class AskModel {
    * [`AskModel.jsonSchemaAliases`] lists the models that do.
    */
   askJson(prompt: string, text: string | undefined | null, images: Array<Image> | undefined | null, schema: any): any
+  /**
+   * LLM aliases whose provider entry sets `logprobs` to true, the ones
+   * [`AskModel.askYesNo`] and the pre-action verifier work with. Same auth
+   * filter and first-provider-wins rule as [`AskModel.byAlias`].
+   */
+  static logprobsAliases(): Array<string>
+  /**
+   * Whether the provider entry sets `logprobs`, so that
+   * [`AskModel.askYesNo`] works.
+   */
+  get supportsLogprobs(): boolean
+  /**
+   * The `verifier_threshold` of the provider entry: the probability of "no"
+   * from which the pre-action verifier blocks, calibrated for this model.
+   * `null` when the entry has none.
+   */
+  get verifierThreshold(): number | null
+  /**
+   * Ask the model a question it must answer with one word, yes or no, and
+   * return how likely it held "no" to be.
+   *
+   * The probability comes from the token log-probabilities at the answer.
+   * Compared with a threshold it gives a decision that can be tuned, which
+   * the word alone does not. `prompt` must ask for the one word.
+   *
+   * `timeoutMs` limits each attempt; omit it for the provider's timeout.
+   *
+   * Throws and sends no request when the provider entry does not set
+   * `logprobs`; [`AskModel.logprobsAliases`] lists the models that do. A
+   * reply without log-probabilities, or without a yes or no, throws.
+   */
+  askYesNo(
+    prompt: string,
+    text?: string | undefined | null,
+    images?: Array<Image> | undefined | null,
+    timeoutMs?: number | undefined | null,
+  ): YesNoAnswer
 }
 
 /**
@@ -3787,3 +3824,14 @@ export declare enum Visibility {
  * window has it.
  */
 export declare function window(machine: Machine, id: number): Window | null
+
+/** The answer to [`AskModel.askYesNo`]. */
+export interface YesNoAnswer {
+  /** The word the model answered with: `true` for yes. */
+  answer: boolean
+  /**
+   * The probability of "no" against "yes" at the answer token, between 0
+   * and 1.
+   */
+  pNo: number
+}
